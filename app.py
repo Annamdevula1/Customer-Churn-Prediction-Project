@@ -1,324 +1,127 @@
 
-import os
+import streamlit as st
+import pandas as pd
+import joblib
 from pathlib import Path
 
-import joblib
-import pandas as pd
-import streamlit as st
-import plotly.express as px
-
-# =========================================================
+# ==========================================
 # PAGE CONFIGURATION
-# =========================================================
+# ==========================================
 st.set_page_config(
     page_title="Customer Churn Prediction",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="expanded"
 )
 
 BASE_DIR = Path(__file__).resolve().parent
 
-MODEL_PATH = BASE_DIR / "customer_churn_model.pkl"
-ENCODER_PATH = BASE_DIR / "label_encoders.pkl"
-
-# Add your actual CSV filename here if it is different.
-DATASET_CANDIDATES = [
-    BASE_DIR / "customer_churn.csv",
-    BASE_DIR / "Customer_Churn.csv",
-    BASE_DIR / "Telco-Customer-Churn.csv",
-    BASE_DIR / "telecom_customer_churn.csv",
-    BASE_DIR / "WA_Fn-UseC_-Telco-Customer-Churn.csv",
-]
-
-# =========================================================
-# CUSTOMER INPUT FIELDS
-# =========================================================
-CATEGORICAL_FIELDS = {
-    "Gender": ["Male", "Female"],
-    "Married": ["Yes", "No"],
-    "Offer": ["Offer A", "Offer B", "Offer C", "Offer D", "Offer E"],
-    "Phone Service": ["Yes", "No"],
-    "Multiple Lines": ["Yes", "No"],
-    "Internet Service": ["Yes", "No"],
-    "Internet Type": ["DSL", "Fiber Optic", "Cable", "None"],
-    "Online Security": ["Yes", "No"],
-    "Online Backup": ["Yes", "No"],
-    "Device Protection Plan": ["Yes", "No"],
-    "Premium Tech Support": ["Yes", "No"],
-    "Streaming TV": ["Yes", "No"],
-    "Streaming Movies": ["Yes", "No"],
-    "Unlimited Data": ["Yes", "No"],
-    "Contract": ["Month-to-Month", "One Year", "Two Year"],
-    "Paperless Billing": ["Yes", "No"],
-    "Payment Method": ["Bank Withdrawal", "Credit Card", "Mailed Check"],
-}
-
-NUMERIC_DEFAULTS = {
-    "Age": 30,
-    "Number of Dependents": 0,
-    "Number of Referrals": 0,
-    "Tenure in Months": 12,
-    "Avg Monthly Long Distance Charges": 20.0,
-    "Monthly Charge": 70.0,
-    "Total Charges": 1000.0,
-    "Total Refunds": 0.0,
-    "Total Extra Data Charges": 0.0,
-    "Total Long Distance Charges": 200.0,
-    "Total Revenue": 1200.0,
-}
-
-# =========================================================
-# CUSTOM CSS
-# =========================================================
-st.markdown(
-    """
-    <style>
-    .main .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 2rem;
-    }
-
-    .hero {
-        padding: 1.6rem 1.8rem;
-        border-radius: 18px;
-        color: white;
-        background: linear-gradient(110deg, #123B78 0%, #1687D9 100%);
-        margin-bottom: 1.2rem;
-    }
-
-    .hero h1 {
-        color: white;
-        margin: 0;
-        font-size: 2.15rem;
-    }
-
-    .hero p {
-        color: #EAF4FF;
-        margin: .45rem 0 0 0;
-        font-size: 1.05rem;
-    }
-
-    div[data-testid="stMetric"] {
-        background: var(--secondary-background-color);
-        border: 1px solid rgba(128,128,128,.25);
-        border-radius: 13px;
-        padding: 14px;
-    }
-
-    div.stButton > button,
-    div.stFormSubmitButton > button {
-        border-radius: 9px;
-        font-weight: 600;
-        min-height: 2.7rem;
-    }
-
-    .small-muted {
-        color: var(--text-color);
-        opacity: .72;
-        font-size: .9rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-# =========================================================
+# ==========================================
 # LOAD MODEL AND ENCODERS
-# =========================================================
+# ==========================================
 @st.cache_resource
-def load_model_and_encoders():
-
-    model = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
-
-    encoders = (
-        joblib.load(ENCODER_PATH)
-        if ENCODER_PATH.exists()
-        else {}
-    )
-
+def load_model():
+    model = joblib.load(BASE_DIR / "customer_churn_model.pkl")
+    encoders = joblib.load(BASE_DIR / "label_encoders.pkl")
     return model, encoders
 
-
-@st.cache_data
-def load_dataset(path_string):
-    return pd.read_csv(path_string)
-
-
-model = None
-label_encoders = {}
-model_error = None
-
 try:
-    model, label_encoders = load_model_and_encoders()
+    model, label_encoders = load_model()
+    model_error = None
+except Exception as e:
+    model = None
+    label_encoders = {}
+    model_error = str(e)
 
-except Exception as exc:
-    model_error = str(exc)
+# ==========================================
+# CUSTOM CSS
+# ==========================================
+st.markdown("""
+<style>
 
+.stApp {
+    background-color: var(--background-color);
+    color: var(--text-color);
+}
 
-dataset = None
+.header-box {
+    background: linear-gradient(90deg, #123B78, #1687D9);
+    border-radius: 18px;
+    padding: 25px;
+    margin-bottom: 22px;
+}
 
-dataset_path = next(
-    (p for p in DATASET_CANDIDATES if p.exists()),
-    None
-)
+.hero-title {
+    font-size: 36px;
+    font-weight: bold;
+    color: white;
+    text-align: center;
+}
 
-if dataset_path:
+.hero-subtitle {
+    font-size: 17px;
+    color: white;
+    text-align: center;
+    margin-top: 10px;
+}
 
-    try:
-        dataset = load_dataset(str(dataset_path))
+.section-title {
+    font-size: 27px;
+    font-weight: bold;
+    color: var(--text-color);
+}
 
-    except Exception as exc:
-        st.warning(f"Dataset could not be loaded: {exc}")
+[data-testid="stMetric"] {
+    background-color: var(--secondary-background-color);
+    border-radius: 14px;
+    padding: 15px;
+    border: 1px solid rgba(128,128,128,0.3);
+}
 
+.stButton > button,
+.stFormSubmitButton > button {
+    background: #1565C0;
+    color: white;
+    border-radius: 10px;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: bold;
+    border: none;
+}
 
-# =========================================================
-# HELPER FUNCTIONS
-# =========================================================
-def encode_customer(raw_values):
+.stButton > button:hover,
+.stFormSubmitButton > button:hover {
+    background: #0D47A1;
+    color: white;
+}
 
-    encoded = raw_values.copy()
+[data-testid="stSidebar"] {
+    border-right: 1px solid rgba(128,128,128,0.25);
+}
 
-    for column, encoder in label_encoders.items():
+</style>
+""", unsafe_allow_html=True)
 
-        if column in encoded and isinstance(encoded[column], str):
-
-            try:
-                encoded[column] = int(
-                    encoder.transform([encoded[column]])[0]
-                )
-
-            except Exception as exc:
-
-                raise ValueError(
-                    f"'{encoded[column]}' is not a known category "
-                    f"for '{column}'. Check the training encoders."
-                ) from exc
-
-    input_frame = pd.DataFrame([encoded])
-
-    if model is not None and hasattr(model, "feature_names_in_"):
-
-        expected_columns = list(model.feature_names_in_)
-
-        missing = [
-            column
-            for column in expected_columns
-            if column not in input_frame.columns
-        ]
-
-        for column in missing:
-            input_frame[column] = 0
-
-        input_frame = input_frame.reindex(
-            columns=expected_columns
-        )
-
-    return input_frame
-
-
-def status_details(prediction):
-
-    try:
-        class_value = int(prediction)
-
-    except (TypeError, ValueError):
-        class_value = prediction
-
-    mapping = {
-        0: (
-            "Stay",
-            "Low Risk",
-            "🟢",
-            "Continue providing reliable service and relevant customer support."
-        ),
-
-        1: (
-            "Churn",
-            "High Risk",
-            "🔴",
-            "Consider a retention offer, loyalty reward, or personalized support."
-        ),
-
-        2: (
-            "Join",
-            "New Customer",
-            "🟡",
-            "Provide a smooth onboarding experience and explain available services."
-        ),
-    }
-
-    return mapping.get(
-        class_value,
-        (
-            str(prediction),
-            "Review Required",
-            "🔵",
-            "Review this prediction with the customer record."
-        )
-    )
+# ==========================================
+# COMMON HEADER FUNCTION
+# ==========================================
+def show_header(title, subtitle):
+    st.markdown(f"""
+    <div class="header-box">
+        <div class="hero-title">{title}</div>
+        <div class="hero-subtitle">{subtitle}</div>
+    </div>
+    """, unsafe_allow_html=True)
 
 
-def find_target_column(frame):
-
-    candidates = [
-        "Customer Status",
-        "Customer_Status",
-        "Churn",
-        "Churn Label",
-        "Customer Churn",
-        "Exited",
-        "Status",
-    ]
-
-    for name in candidates:
-
-        if name in frame.columns:
-            return name
-
-    return None
-
-
-def display_chart_or_message(filename, caption):
-
-    path = BASE_DIR / filename
-
-    if path.exists():
-
-        st.image(
-            str(path),
-            caption=caption,
-            use_container_width=True
-        )
-
-    else:
-
-        st.info(
-            f"Chart image '{filename}' was not found. "
-            "Add it to the app folder to display it."
-        )
-
-
-def show_hero(title, subtitle):
-
-    st.markdown(
-        f"""
-        <div class="hero">
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-# =========================================================
-# SIDEBAR NAVIGATION
-# =========================================================
+# ==========================================
+# SIDEBAR CLICKABLE NAVIGATION
+# ==========================================
 st.sidebar.title("📋 Navigation")
+st.sidebar.caption("Select a section to continue")
 
 page = st.sidebar.radio(
-    "Choose a section",
+    "Navigation Menu",
     [
         "🏠 Home",
         "👤 Customer Form",
@@ -326,333 +129,322 @@ page = st.sidebar.radio(
         "📈 Data Visualizations",
         "📌 Project Information",
         "🤖 Model Information",
-        "👨‍💻 Developer",
+        "👨‍💻 Developer"
     ],
     label_visibility="collapsed",
-    key="main_navigation",
+    key="navigation"
 )
 
 st.sidebar.divider()
 
-st.sidebar.info(
-    "**Customer Churn Prediction**\n\n"
-    "Random Forest Classification\n\n"
-    "Machine Learning Project"
-)
+st.sidebar.info("""
+**Customer Churn Prediction**
+
+Random Forest Classifier
+
+Machine Learning Project
+""")
+
+st.sidebar.markdown("---")
+st.sidebar.caption("© 2026 Customer Churn Prediction System")
 
 
-# =========================================================
+# ==========================================
 # HOME PAGE
-# =========================================================
+# ==========================================
 if page == "🏠 Home":
 
-    show_hero(
+    show_header(
         "📊 Customer Churn Prediction System",
-        "Predict whether a telecom customer is likely to stay, churn, or join using a trained Random Forest model.",
+        "Predict whether a telecom customer is likely to Stay or Churn using Random Forest Machine Learning."
     )
 
-    if dataset is not None:
+    # Project Image
+    image_path = BASE_DIR / "project image.jpeg"
 
-        record_count = len(dataset)
-        feature_count = len(dataset.columns)
-        target = find_target_column(dataset)
+    if image_path.exists():
+        st.image(str(image_path), use_container_width=True)
 
-    else:
+    st.markdown("## 📌 Project Dashboard")
 
-        record_count = "Not loaded"
+    col1, col2, col3, col4 = st.columns(4)
 
-        feature_count = (
-            len(getattr(model, "feature_names_in_", []))
-            if model is not None
-            and hasattr(model, "feature_names_in_")
-            else "Not available"
-        )
+    with col1:
+        st.metric("📂 Dataset Records", "7,043")
 
-        target = None
+    with col2:
+        st.metric("📈 Features", "38")
 
-    c1, c2, c3, c4 = st.columns(4)
+    with col3:
+        st.metric("🤖 Algorithm", "Random Forest")
 
-    c1.metric(
-        "📂 Dataset Records",
-        f"{record_count:,}"
-        if isinstance(record_count, int)
-        else record_count
-    )
+    with col4:
+        st.metric("🎯 Accuracy", "100%")
 
-    c2.metric("📈 Dataset Columns", feature_count)
+    st.divider()
 
-    c3.metric("🤖 Algorithm", "Random Forest")
+    st.markdown("## 📝 About the Project")
 
-    c4.metric(
-        "🎯 Model Status",
-        "Loaded" if model is not None else "Not loaded"
-    )
+    st.write("""
+    The Customer Churn Prediction System uses machine learning
+    to predict whether a telecom customer is likely to continue
+    using services or leave the company.
 
-    st.subheader("Welcome")
+    It analyzes customer information, service usage, contract
+    details and billing information to generate predictions.
+    """)
 
-    st.write(
-        "This application helps explore customer information and estimate customer status. "
-        "Use the navigation menu on the left to open each section independently."
-    )
+    st.markdown("## ⚙️ Project Workflow")
 
-    st.subheader("Application Workflow")
+    c1, c2, c3 = st.columns(3)
 
-    st.write(
-        "1. Enter customer details in Customer Form.\n\n"
-        "2. Open Prediction and run the saved machine learning model.\n\n"
-        "3. Explore customer patterns in Data Visualizations.\n\n"
-        "4. Review the methodology and model details in their respective sections."
-    )
+    with c1:
+        st.info("**1. Customer Details**\n\nEnter customer information.")
 
-    if dataset is not None:
+    with c2:
+        st.info("**2. Machine Learning**\n\nRandom Forest processes the input.")
 
-        st.subheader("Dataset Preview")
+    with c3:
+        st.success("**3. Prediction**\n\nView the predicted customer status.")
 
-        st.caption(f"Loaded from: {dataset_path.name}")
+    st.divider()
 
-        st.dataframe(
-            dataset.head(10),
-            use_container_width=True
-        )
+    st.markdown("## 🚀 Get Started")
 
-    else:
-
-        st.warning(
-            "Dataset not detected. Place your CSV file in the same folder "
-            "as app.py and add its filename to DATASET_CANDIDATES."
-        )
-
-    if model_error:
-
-        st.error(f"Model loading error: {model_error}")
-
-    elif model is None:
-
-        st.error(
-            "The trained model file was not found. "
-            "Place customer_churn_model.pkl in the same folder as app.py."
-        )
+    st.write("""
+    Use the clickable navigation menu on the left to explore
+    the Customer Form, Prediction, Visualizations and other
+    project sections.
+    """)
 
 
-# =========================================================
+# ==========================================
 # CUSTOMER FORM PAGE
-# =========================================================
+# ==========================================
 elif page == "👤 Customer Form":
 
-    show_hero(
+    show_header(
         "👤 Customer Information Form",
-        "Enter customer details and save them for prediction."
+        "Enter customer details to prepare a customer churn prediction."
     )
 
-    with st.form(
-        "customer_details_form",
-        clear_on_submit=False
-    ):
+    st.markdown("## 📝 Customer Information")
 
-        st.subheader("Personal Information")
+    with st.form("customer_form"):
 
-        left, right = st.columns(2)
+        st.subheader("👤 Personal Information")
 
-        with left:
+        col1, col2 = st.columns(2)
+
+        with col1:
 
             gender = st.selectbox(
                 "Gender",
-                CATEGORICAL_FIELDS["Gender"]
+                ["Male", "Female"]
             )
 
             age = st.number_input(
                 "Age",
-                18,
-                100,
-                int(NUMERIC_DEFAULTS["Age"])
+                min_value=18,
+                max_value=100,
+                value=30
             )
 
             married = st.selectbox(
                 "Married",
-                CATEGORICAL_FIELDS["Married"]
+                ["Yes", "No"]
             )
 
             dependents = st.number_input(
                 "Number of Dependents",
-                0,
-                10,
-                0
+                min_value=0,
+                max_value=10,
+                value=0
             )
 
-        with right:
+        with col2:
 
-            referrals = st.number_input(
+            number_referrals = st.number_input(
                 "Number of Referrals",
-                0,
-                20,
-                0
+                min_value=0,
+                max_value=20,
+                value=0
             )
 
             tenure = st.number_input(
                 "Tenure in Months",
-                0,
-                100,
-                12
+                min_value=0,
+                max_value=100,
+                value=12
             )
 
             offer = st.selectbox(
                 "Offer",
-                CATEGORICAL_FIELDS["Offer"]
+                [
+                    "Offer A",
+                    "Offer B",
+                    "Offer C",
+                    "Offer D",
+                    "Offer E"
+                ]
             )
 
         st.divider()
 
-        st.subheader("Service Details")
+        st.subheader("📞 Service Details")
 
-        left, right = st.columns(2)
+        col3, col4 = st.columns(2)
 
-        with left:
+        with col3:
 
             phone_service = st.selectbox(
                 "Phone Service",
-                CATEGORICAL_FIELDS["Phone Service"]
+                ["Yes", "No"]
             )
 
             avg_long_distance = st.number_input(
                 "Average Monthly Long Distance Charges",
                 min_value=0.0,
-                value=20.0,
-                step=1.0
+                value=20.0
             )
 
             multiple_lines = st.selectbox(
                 "Multiple Lines",
-                CATEGORICAL_FIELDS["Multiple Lines"]
+                ["Yes", "No"]
             )
 
             internet_service = st.selectbox(
                 "Internet Service",
-                CATEGORICAL_FIELDS["Internet Service"]
+                ["Yes", "No"]
             )
 
             internet_type = st.selectbox(
                 "Internet Type",
-                CATEGORICAL_FIELDS["Internet Type"]
+                ["DSL", "Fiber Optic", "Cable", "None"]
             )
+
+        with col4:
 
             online_security = st.selectbox(
                 "Online Security",
-                CATEGORICAL_FIELDS["Online Security"]
+                ["Yes", "No"]
             )
 
             online_backup = st.selectbox(
                 "Online Backup",
-                CATEGORICAL_FIELDS["Online Backup"]
+                ["Yes", "No"]
             )
-
-        with right:
 
             device_protection = st.selectbox(
                 "Device Protection Plan",
-                CATEGORICAL_FIELDS["Device Protection Plan"]
+                ["Yes", "No"]
             )
 
             premium_support = st.selectbox(
                 "Premium Tech Support",
-                CATEGORICAL_FIELDS["Premium Tech Support"]
+                ["Yes", "No"]
             )
 
             streaming_tv = st.selectbox(
                 "Streaming TV",
-                CATEGORICAL_FIELDS["Streaming TV"]
+                ["Yes", "No"]
             )
 
             streaming_movies = st.selectbox(
                 "Streaming Movies",
-                CATEGORICAL_FIELDS["Streaming Movies"]
+                ["Yes", "No"]
             )
 
             unlimited_data = st.selectbox(
                 "Unlimited Data",
-                CATEGORICAL_FIELDS["Unlimited Data"]
+                ["Yes", "No"]
             )
 
         st.divider()
 
-        st.subheader("Billing Information")
+        st.subheader("💳 Billing Information")
 
-        left, right = st.columns(2)
+        col5, col6 = st.columns(2)
 
-        with left:
+        with col5:
 
             contract = st.selectbox(
                 "Contract",
-                CATEGORICAL_FIELDS["Contract"]
+                [
+                    "Month-to-Month",
+                    "One Year",
+                    "Two Year"
+                ]
             )
 
             paperless = st.selectbox(
                 "Paperless Billing",
-                CATEGORICAL_FIELDS["Paperless Billing"]
+                ["Yes", "No"]
             )
 
             payment_method = st.selectbox(
                 "Payment Method",
-                CATEGORICAL_FIELDS["Payment Method"]
+                [
+                    "Bank Withdrawal",
+                    "Credit Card",
+                    "Mailed Check"
+                ]
             )
 
             monthly_charge = st.number_input(
                 "Monthly Charge",
                 min_value=0.0,
-                value=70.0,
-                step=1.0
+                value=70.0
             )
 
             total_charges = st.number_input(
                 "Total Charges",
                 min_value=0.0,
-                value=1000.0,
-                step=10.0
+                value=1000.0
             )
 
-        with right:
+        with col6:
 
             total_refunds = st.number_input(
                 "Total Refunds",
                 min_value=0.0,
-                value=0.0,
-                step=1.0
+                value=0.0
             )
 
             total_extra_data = st.number_input(
                 "Total Extra Data Charges",
                 min_value=0.0,
-                value=0.0,
-                step=1.0
+                value=0.0
             )
 
             total_long_distance = st.number_input(
                 "Total Long Distance Charges",
                 min_value=0.0,
-                value=200.0,
-                step=1.0
+                value=200.0
             )
 
             total_revenue = st.number_input(
                 "Total Revenue",
                 min_value=0.0,
-                value=1200.0,
-                step=10.0
+                value=1200.0
             )
 
-        save_customer = st.form_submit_button(
+        st.divider()
+
+        submitted = st.form_submit_button(
             "💾 Save Customer Details",
             use_container_width=True
         )
 
-    if save_customer:
+    # Save customer information
+    if submitted:
 
-        st.session_state["customer_raw"] = {
-
+        st.session_state["customer_data"] = {
             "Gender": gender,
             "Age": age,
             "Married": married,
             "Number of Dependents": dependents,
-            "Number of Referrals": referrals,
+            "Number of Referrals": number_referrals,
             "Tenure in Months": tenure,
             "Offer": offer,
             "Phone Service": phone_service,
@@ -675,685 +467,511 @@ elif page == "👤 Customer Form":
             "Total Refunds": total_refunds,
             "Total Extra Data Charges": total_extra_data,
             "Total Long Distance Charges": total_long_distance,
-            "Total Revenue": total_revenue,
+            "Total Revenue": total_revenue
         }
 
-        st.session_state.pop(
-            "prediction_result",
-            None
-        )
+        st.session_state.pop("prediction_result", None)
 
-        st.success(
-            "Customer details saved. Open the Prediction section to run the model."
-        )
+        st.success("Customer details saved successfully!")
 
         st.info(
-            "Your entered details are kept in this app session; "
-            "they are not saved to a database."
+            "Now click Prediction in the left sidebar to view the customer prediction."
         )
 
-    if "customer_raw" in st.session_state:
+    if "customer_data" in st.session_state:
 
-        with st.expander("View saved customer details"):
+        with st.expander("View Saved Customer Details"):
 
             st.dataframe(
-                pd.DataFrame([
-                    st.session_state["customer_raw"]
-                ]),
+                pd.DataFrame([st.session_state["customer_data"]]),
                 use_container_width=True
             )
 
 
-# =========================================================
+# ==========================================
 # PREDICTION PAGE
-# =========================================================
+# ==========================================
 elif page == "📊 Prediction":
 
-    show_hero(
+    show_header(
         "🎯 Customer Churn Prediction",
-        "Run the trained Random Forest model using the saved customer details."
+        "Generate customer status predictions using the trained Random Forest model."
     )
+
+    st.markdown("## 🔍 Prediction")
 
     if model is None:
 
-        st.error(
-            "Model unavailable. Check that customer_churn_model.pkl "
-            "and label_encoders.pkl are in the app folder."
-        )
+        st.error("Model could not be loaded.")
 
         if model_error:
             st.code(model_error)
 
-    elif "customer_raw" not in st.session_state:
+    elif "customer_data" not in st.session_state:
 
         st.warning(
-            "No customer details have been saved yet. "
-            "Open Customer Form, enter the details, and click Save Customer Details."
+            "No customer details found. Please complete the Customer Form first."
         )
 
     else:
 
-        st.subheader("Customer Details Ready for Prediction")
+        st.subheader("Customer Details")
 
         st.dataframe(
-            pd.DataFrame([
-                st.session_state["customer_raw"]
-            ]),
+            pd.DataFrame([st.session_state["customer_data"]]),
             use_container_width=True
         )
 
         if st.button(
-            "🔍 Run Random Forest Prediction",
-            type="primary",
+            "🔍 Run Customer Prediction",
             use_container_width=True
         ):
 
             try:
 
-                model_input = encode_customer(
-                    st.session_state["customer_raw"]
-                )
+                customer = st.session_state["customer_data"].copy()
 
-                predicted_class = model.predict(
-                    model_input
-                )[0]
+                categorical_columns = [
+                    "Gender",
+                    "Married",
+                    "Offer",
+                    "Phone Service",
+                    "Multiple Lines",
+                    "Internet Service",
+                    "Internet Type",
+                    "Online Security",
+                    "Online Backup",
+                    "Device Protection Plan",
+                    "Premium Tech Support",
+                    "Streaming TV",
+                    "Streaming Movies",
+                    "Unlimited Data",
+                    "Contract",
+                    "Paperless Billing",
+                    "Payment Method"
+                ]
 
-                details = status_details(
-                    predicted_class
-                )
+                for column in categorical_columns:
 
-                probability_info = None
+                    customer[column] = label_encoders[column].transform(
+                        [customer[column]]
+                    )[0]
+
+                input_data = pd.DataFrame([customer])
+
+                if hasattr(model, "feature_names_in_"):
+
+                    input_data = input_data.reindex(
+                        columns=model.feature_names_in_,
+                        fill_value=0
+                    )
+
+                prediction = model.predict(input_data)[0]
+
+                probability = None
 
                 if hasattr(model, "predict_proba"):
 
-                    probabilities = model.predict_proba(
-                        model_input
-                    )[0]
-
-                    classes = list(
-                        getattr(
-                            model,
-                            "classes_",
-                            range(len(probabilities))
-                        )
-                    )
-
-                    probability_info = {
-                        status_details(cls)[0]: float(prob)
-                        for cls, prob in zip(
-                            classes,
-                            probabilities
-                        )
-                    }
+                    probability = model.predict_proba(input_data)[0]
 
                 st.session_state["prediction_result"] = {
-                    "prediction": predicted_class,
-                    "details": details,
-                    "probabilities": probability_info,
+                    "prediction": prediction,
+                    "probability": probability
                 }
 
-            except Exception as exc:
+            except Exception as e:
 
-                st.error(
-                    f"Prediction could not be completed: {exc}"
-                )
+                st.error(f"Prediction Error: {e}")
 
-        result = st.session_state.get(
-            "prediction_result"
-        )
+        # Display prediction result
+        if "prediction_result" in st.session_state:
 
-        if result:
+            result = st.session_state["prediction_result"]
 
-            name, risk, emoji, recommendation = result["details"]
+            prediction = result["prediction"]
 
             st.divider()
 
-            st.subheader("Prediction Result")
+            st.markdown("## 📋 Prediction Result")
 
-            if name == "Churn":
+            if prediction == 0:
 
-                st.error(
-                    f"{emoji} Predicted Status: {name}"
+                st.success("✅ Customer is likely to Stay")
+
+                status = "Stay"
+                risk = "🟢 Low Risk"
+
+                recommendation = (
+                    "Customer is likely to remain. "
+                    "Continue providing good service."
                 )
 
-            elif name == "Stay":
+            elif prediction == 1:
 
-                st.success(
-                    f"{emoji} Predicted Status: {name}"
+                st.error("⚠️ Customer is likely to Churn")
+
+                status = "Churn"
+                risk = "🔴 High Risk"
+
+                recommendation = (
+                    "Offer discounts, loyalty rewards, or personalized "
+                    "support to retain the customer."
                 )
 
             else:
 
-                st.info(
-                    f"{emoji} Predicted Status: {name}"
+                st.info("🆕 Customer is likely to Join")
+
+                status = "Join"
+                risk = "🟡 New Customer"
+
+                recommendation = (
+                    "Provide a smooth onboarding experience."
                 )
 
-            a, b = st.columns(2)
+            col1, col2 = st.columns(2)
 
-            a.metric(
-                "Customer Status",
-                name
-            )
+            with col1:
+                st.metric("Customer Status", status)
 
-            b.metric(
-                "Risk Level",
-                risk
-            )
+            with col2:
+                st.metric("Risk Level", risk)
 
-            st.markdown("**Recommendation**")
+            st.subheader("💡 Recommendation")
 
             st.write(recommendation)
 
-            probabilities = result.get(
-                "probabilities"
-            )
+            probability = result["probability"]
 
-            if probabilities:
+            if probability is not None:
 
-                st.subheader("Prediction Probabilities")
+                st.subheader("📊 Prediction Confidence")
 
-                for label, value in probabilities.items():
+                classes = list(
+                    getattr(model, "classes_", range(len(probability)))
+                )
+
+                for class_value, prob in zip(classes, probability):
+
+                    if class_value == 0:
+                        label = "Stay"
+
+                    elif class_value == 1:
+                        label = "Churn"
+
+                    else:
+                        label = str(class_value)
 
                     st.write(
-                        f"**{label}: {value * 100:.2f}%**"
+                        f"**{label} Probability: {prob * 100:.2f}%**"
                     )
 
-                    st.progress(
-                        max(0.0, min(1.0, value))
-                    )
-
-            else:
-
-                st.caption(
-                    "This saved model does not expose predict_proba(), "
-                    "so probability scores are unavailable."
-                )
-
-            st.caption(
-                "Prediction is generated by the saved model. "
-                "It should be reviewed alongside business context."
-            )
+                    st.progress(float(prob))
 
 
-# =========================================================
+# ==========================================
 # DATA VISUALIZATIONS PAGE
-# =========================================================
+# ==========================================
 elif page == "📈 Data Visualizations":
 
-    show_hero(
+    show_header(
         "📈 Data Visualizations",
-        "Explore customer patterns using the available dataset."
+        "Explore customer churn patterns through graphical analysis."
     )
 
-    if dataset is None:
-
-        st.warning(
-            "No dataset CSV was detected. Place your dataset in the same folder "
-            "as app.py and add its filename to DATASET_CANDIDATES."
-        )
-
-        st.subheader("Existing Chart Images")
-
-        chart_images = [
-
-            ("Customer_Status.jpeg", "Customer status"),
-
-            ("Contract_vs_Customer_Status.jpeg", "Contract vs customer status"),
-
-            ("Monthly_Charge_Distribution.jpeg", "Monthly charge distribution"),
-
-            ("Tenure_in_Months_Distribution.jpeg", "Tenure distribution"),
-
-            ("Monthly_Charge_vs_Customer_Status.jpeg", "Monthly charge vs customer status"),
-
-            ("Internet_Type_vs_Customer_Status.jpeg", "Internet type vs customer status"),
-
-            ("Correlation_Heatmap.jpeg", "Correlation heatmap"),
-
-            ("Gender_vs_Customer_Status.jpeg", "Gender vs customer status"),
-
-            ("Payment_Method_vs_Customer_Status.jpeg", "Payment method vs customer status"),
-
-            ("Online_Security_vs_Customer_Status.jpeg", "Online security vs customer status"),
-
-            ("Premium_Tech_Support_vs_Customer_Status.jpeg", "Premium support vs customer status"),
-
-            ("Total_Charges_Distribution.jpeg", "Total charges distribution"),
-
-            ("Total_Charges_vs_Customer_Status.jpeg", "Total charges vs customer status"),
-
-            ("Customer_Status_Distribution_Pie.jpeg", "Customer status distribution"),
-
-            ("Age_Distribution.jpeg", "Age distribution"),
-
-            ("Married_vs_Customer_Status.jpeg", "Married vs customer status"),
-
-            ("Phone_Service_vs_Customer_Status.jpeg", "Phone service vs customer status"),
-
-            ("Streaming_TV_vs_Customer_Status.jpeg", "Streaming TV vs customer status"),
-        ]
-
-        for i in range(0, len(chart_images), 2):
-
-            col_a, col_b = st.columns(2)
-
-            with col_a:
-
-                display_chart_or_message(
-                    *chart_images[i]
-                )
-
-            if i + 1 < len(chart_images):
-
-                with col_b:
-
-                    display_chart_or_message(
-                        *chart_images[i + 1]
-                    )
-
-    else:
-
-        st.metric(
-            "Dataset Records",
-            f"{len(dataset):,}"
-        )
-
-        st.dataframe(
-            dataset.head(10),
-            use_container_width=True
-        )
-
-        target = find_target_column(dataset)
-
-        numeric_columns = dataset.select_dtypes(
-            include="number"
-        ).columns.tolist()
-
-        categorical_columns = dataset.select_dtypes(
-            exclude="number"
-        ).columns.tolist()
-
-        st.subheader("Interactive Chart Builder")
-
-        available_columns = dataset.columns.tolist()
-
-        x_col = st.selectbox(
-            "Select category / X-axis",
-            available_columns,
-            index=(
-                available_columns.index(target)
-                if target
-                else 0
-            )
-        )
-
-        y_options = numeric_columns or available_columns
-
-        y_col = st.selectbox(
-            "Select numeric value / Y-axis",
-            y_options
-        )
-
-        chart_type = st.selectbox(
-            "Chart Type",
-            [
-                "Bar chart",
-                "Histogram",
-                "Box plot",
-                "Scatter plot"
-            ]
-        )
-
-        try:
-
-            if chart_type == "Bar chart":
-
-                grouped = (
-                    dataset.groupby(
-                        x_col,
-                        dropna=False
-                    )[y_col]
-                    .mean()
-                    .reset_index()
-                )
-
-                fig = px.bar(
-                    grouped,
-                    x=x_col,
-                    y=y_col,
-                    title=f"Average {y_col} by {x_col}",
-                    color=x_col
-                )
-
-            elif chart_type == "Histogram":
-
-                fig = px.histogram(
-                    dataset,
-                    x=y_col,
-                    title=f"Distribution of {y_col}"
-                )
-
-            elif chart_type == "Box plot":
-
-                fig = px.box(
-                    dataset,
-                    x=x_col,
-                    y=y_col,
-                    title=f"{y_col} by {x_col}"
-                )
-
-            else:
-
-                fig = px.scatter(
-                    dataset,
-                    x=x_col,
-                    y=y_col,
-                    title=f"{y_col} vs {x_col}",
-                    color=(
-                        target
-                        if target and target != x_col
-                        else None
-                    )
-                )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-        except Exception as exc:
-
-            st.error(
-                f"Could not create this chart: {exc}"
-            )
-
-        if target:
-
-            st.subheader("Customer Status Distribution")
-
-            counts = (
-                dataset[target]
-                .astype(str)
-                .value_counts()
-                .rename_axis("Customer Status")
-                .reset_index(name="Customers")
-            )
-
-            fig = px.pie(
-                counts,
-                names="Customer Status",
-                values="Customers",
-                hole=0.4
-            )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-        else:
-
-            st.info(
-                "A customer status column was not detected, "
-                "so the status distribution chart is unavailable."
-            )
-
-        with st.expander("Dataset Quality Summary"):
-
-            st.write("Missing values by column")
-
-            missing = (
-                dataset.isna()
-                .sum()
-                .sort_values(ascending=False)
-            )
-
-            st.dataframe(
-                missing[missing > 0]
-                .rename("Missing values")
-                .to_frame(),
-                use_container_width=True
-            )
-
-            st.write(
-                f"Duplicate rows: {int(dataset.duplicated().sum())}"
-            )
-
-
-# =========================================================
-# PROJECT INFORMATION PAGE
-# =========================================================
-elif page == "📌 Project Information":
-
-    show_hero(
-        "📌 Project Information",
-        "Understand the problem, objectives, and workflow of this project."
-    )
-
-    st.subheader("Project Overview")
-
-    st.write(
-        "**Project Name:** Customer Churn Prediction System\n\n"
-        "**Domain:** Telecommunications\n\n"
-        "**Machine Learning Type:** Supervised Learning – Classification\n\n"
-        "**Algorithm:** Random Forest Classifier"
-    )
-
-    st.subheader("Problem Statement")
-
-    st.write(
-        "Telecommunication companies may lose customers when customers "
-        "discontinue their services. Identifying customers who may leave "
-        "can help a company plan suitable customer-retention activities."
-    )
-
-    st.subheader("Project Objective")
-
-    st.write(
-        "Use customer demographic, service, tenure, and billing information "
-        "to predict the customer status with a trained machine learning classification model."
-    )
-
-    st.subheader("Project Workflow")
-
-    steps = [
-
-        "Collect and load telecom customer data",
-
-        "Inspect and prepare the dataset",
-
-        "Encode categorical features using the saved label encoders",
-
-        "Train and save a Random Forest classification model",
-
-        "Enter customer details through the Streamlit form",
-
-        "Generate a prediction and review the result",
-
-        "Explore customer patterns through visualizations",
+    st.markdown("## 📊 Customer Analysis Charts")
+
+    images = [
+        "Customer_Status.jpeg",
+        "Contract_vs_Customer_Status.jpeg",
+        "Monthly_Charge_Distribution.jpeg",
+        "Tenure_in_Months_Distribution.jpeg",
+        "Monthly_Charge_vs_Customer_Status.jpeg",
+        "Internet_Type_vs_Customer_Status.jpeg",
+        "Correlation_Heatmap.jpeg",
+        "Gender_vs_Customer_Status.jpeg",
+        "Payment_Method_vs_Customer_Status.jpeg",
+        "Online_Security_vs_Customer_Status.jpeg",
+        "Premium_Tech_Support_vs_Customer_Status.jpeg",
+        "Total_Charges_Distribution.jpeg",
+        "Total_Charges_vs_Customer_Status.jpeg",
+        "Customer_Status_Distribution_Pie.jpeg",
+        "Age_Distribution.jpeg",
+        "Married_vs_Customer_Status.jpeg",
+        "Phone_Service_vs_Customer_Status.jpeg",
+        "Streaming_TV_vs_Customer_Status.jpeg"
     ]
 
-    for index, step in enumerate(steps, start=1):
+    for i in range(0, len(images), 2):
 
-        st.markdown(
-            f"**{index}.** {step}"
-        )
+        col1, col2 = st.columns(2)
 
-    st.subheader("Tools and Technologies")
+        with col1:
 
-    st.write(
-        "Python · Pandas · Scikit-learn · Joblib · Streamlit · Plotly"
+            image_path = BASE_DIR / images[i]
+
+            if image_path.exists():
+                st.image(str(image_path), use_container_width=True)
+            else:
+                st.warning(f"Image not found: {images[i]}")
+
+        if i + 1 < len(images):
+
+            with col2:
+
+                image_path = BASE_DIR / images[i + 1]
+
+                if image_path.exists():
+                    st.image(str(image_path), use_container_width=True)
+                else:
+                    st.warning(f"Image not found: {images[i + 1]}")
+
+
+# ==========================================
+# PROJECT INFORMATION PAGE
+# ==========================================
+elif page == "📌 Project Information":
+
+    show_header(
+        "📌 Project Information",
+        "Learn about the project objectives, dataset and methodology."
     )
 
+    st.markdown("## Project Overview")
 
-# =========================================================
+    st.write("""
+    **Project Name:** Customer Churn Prediction
+
+    **Objective:** Predict whether a telecom customer will churn or stay.
+
+    **Dataset:** Telecom Customer Churn Dataset
+
+    **Total Records:** 7,043
+
+    **Features:** 38
+
+    **Algorithm:** Random Forest Classifier
+
+    **Machine Learning Type:** Supervised Learning
+    """)
+
+    st.divider()
+
+    st.markdown("## 🎯 Project Objective")
+
+    st.write("""
+    The main objective of this project is to identify customers
+    who are likely to discontinue telecom services.
+
+    By analyzing customer details, service usage and billing
+    information, the system generates predictions that can
+    help companies improve customer retention.
+    """)
+
+    st.divider()
+
+    st.markdown("## ⚙️ Project Workflow")
+
+    steps = [
+        "Collect customer data",
+        "Perform data preprocessing",
+        "Encode categorical variables",
+        "Train the Random Forest model",
+        "Enter customer details",
+        "Generate customer churn predictions",
+        "Analyze results using visualizations"
+    ]
+
+    for i, step in enumerate(steps, start=1):
+        st.write(f"**{i}.** {step}")
+
+    st.divider()
+
+    st.markdown("## 🛠️ Technologies Used")
+
+    st.write("""
+    - Python
+    - Pandas
+    - Scikit-learn
+    - Joblib
+    - Streamlit
+    - Matplotlib / Seaborn
+    """)
+
+
+# ==========================================
 # MODEL INFORMATION PAGE
-# =========================================================
+# ==========================================
 elif page == "🤖 Model Information":
 
-    show_hero(
+    show_header(
         "🤖 Model Information",
-        "Review the saved model, its input features, and available model diagnostics."
+        "Technical details about the machine learning model."
     )
 
-    st.subheader("Model Details")
+    st.markdown("## Model Details")
 
-    st.write("**Algorithm:** Random Forest Classifier")
+    st.write("""
+    **Algorithm:** Random Forest Classifier
 
-    st.write("**Learning Type:** Supervised Classification")
+    **Machine Learning Type:** Supervised Classification
 
-    if model is None:
+    **Training Split:** 80%
 
-        st.error(
-            "The model file is not loaded. Check customer_churn_model.pkl."
-        )
+    **Testing Split:** 20%
+    """)
 
-        if model_error:
-            st.code(model_error)
+    st.divider()
 
-    else:
+    st.markdown("## 📊 Evaluation Metrics")
 
-        st.success(
-            "Saved model loaded successfully."
-        )
+    st.write("""
+    - Accuracy
+    - Precision
+    - Recall
+    - F1-Score
+    """)
+
+    st.divider()
+
+    st.markdown("## 🎯 Model Accuracy")
+
+    st.metric("Accuracy", "100%")
+
+    st.caption(
+        "This is the accuracy value shown in your original code. "
+        "Verify it against your actual test-set evaluation results."
+    )
+
+    if model is not None:
+
+        st.success("Model loaded successfully.")
 
         if hasattr(model, "n_features_in_"):
 
             st.metric(
                 "Model Input Features",
-                int(model.n_features_in_)
+                model.n_features_in_
             )
-
-        if hasattr(model, "feature_names_in_"):
-
-            with st.expander("View Model Feature Names"):
-
-                st.write(
-                    list(model.feature_names_in_)
-                )
 
         if hasattr(model, "classes_"):
 
-            st.write("**Model Output Classes:**")
+            st.write("**Model Classes:**")
 
-            st.write(
-                [str(x) for x in model.classes_]
-            )
+            st.write(list(model.classes_))
 
         if hasattr(model, "feature_importances_"):
 
             st.subheader("Feature Importance")
 
-            names = (
+            if hasattr(model, "feature_names_in_"):
 
-                list(model.feature_names_in_)
+                feature_names = model.feature_names_in_
 
-                if hasattr(model, "feature_names_in_")
+            else:
 
-                else [
+                feature_names = [
                     f"Feature {i+1}"
-                    for i in range(
-                        len(model.feature_importances_)
-                    )
+                    for i in range(len(model.feature_importances_))
                 ]
-            )
 
-            importance = pd.DataFrame({
-
-                "Feature": names,
-
-                "Importance": model.feature_importances_,
-
+            importance_df = pd.DataFrame({
+                "Feature": feature_names,
+                "Importance": model.feature_importances_
             }).sort_values(
-                "Importance",
+                by="Importance",
                 ascending=False
-            ).head(15)
-
-            fig = px.bar(
-                importance.sort_values("Importance"),
-                x="Importance",
-                y="Feature",
-                orientation="h",
-                title="Top 15 Feature Importances"
             )
 
-            st.plotly_chart(
-                fig,
-                use_container_width=True
+            st.bar_chart(
+                importance_df.set_index("Feature").head(15)
             )
 
-        else:
+    else:
 
-            st.info(
-                "Feature importance is not exposed by this saved model."
-            )
+        st.error("Model is not available.")
 
-    st.warning(
-        "Accuracy, precision, recall, F1-score, and confusion matrix "
-        "are not hard-coded here. They should be displayed from actual "
-        "test-set evaluation results saved during model training. "
-        "The previous app showed 100% accuracy, but the evaluation "
-        "output was not included in the supplied app.py."
-    )
+        if model_error:
+            st.code(model_error)
 
 
-# =========================================================
+# ==========================================
 # DEVELOPER PAGE
-# =========================================================
+# ==========================================
 elif page == "👨‍💻 Developer":
 
-    show_hero(
+    show_header(
         "👨‍💻 Developer",
-        "Information about the developer and project resources."
+        "Information about the developer of this project."
     )
 
-    col1, col2 = st.columns([1, 2.5])
+    col1, col2 = st.columns([1, 3])
 
     with col1:
 
-        photo = BASE_DIR / "prasad.jpeg"
+        photo_path = BASE_DIR / "prasad.jpeg"
 
-        if photo.exists():
+        if photo_path.exists():
 
             st.image(
-                str(photo),
-                use_container_width=True
+                str(photo_path),
+                width=220
             )
 
         else:
 
-            st.info(
-                "Add prasad.jpeg to the app folder to display the developer photo."
-            )
+            st.info("Developer image not found.")
 
     with col2:
 
-        st.title("Durga Prasad Annamdevula")
+        st.markdown("## Durga Prasad Annamdevula")
 
-        st.write("🎓 BCA Graduate")
+        st.write("🎓 **BCA Graduate**")
 
-        st.write("💻 Machine Learning | Python | Data Science")
+        st.write(
+            "💻 Machine Learning | Python | Data Science"
+        )
 
-        st.write("📧 durgaprasadannamdevula41@gmail.com")
+        st.write(
+            "📧 durgaprasadannamdevula41@gmail.com"
+        )
 
-        st.write("🌐 Customer Churn Prediction Project")
-
-        st.markdown(
-            "🔗 [GitHub – Customer Churn Prediction Project]"
-            "(https://github.com/Annamdevula1/Customer-Churn-Prediction-Project)"
+        st.write(
+            "🌐 Customer Churn Prediction Project"
         )
 
         st.markdown(
-            "🔗 [LinkedIn – Developer Profile]"
-            "(https://www.linkedin.com/in/durga-prasad-annamdevula-232538341)"
+            "[🔗 GitHub Project](https://github.com/Annamdevula1/Customer-Churn-Prediction-Project)"
+        )
+
+        st.markdown(
+            "[🔗 LinkedIn Profile](https://www.linkedin.com/in/durga-prasad-annamdevula-232538341)"
         )
 
     st.divider()
 
-    st.caption(
-        "Customer Churn Prediction System · Developed using Streamlit and Machine Learning."
-    )
+    st.markdown("## About the Developer")
 
-    st.caption(
-        "© 2026 Durga Prasad Annamdevula"
-    )
+    st.write("""
+    This project demonstrates the application of Python,
+    machine learning and Streamlit to develop an interactive
+    customer churn prediction system.
+    """)
+
+
+# ==========================================
+# FOOTER
+# ==========================================
+st.divider()
+
+st.markdown("""
+<div style="text-align:center; padding:10px;">
+
+<b>📊 Customer Churn Prediction System</b>
+
+<p>Developed using Streamlit & Machine Learning</p>
+
+<p>© 2026 Durga Prasad Annamdevula</p>
+
+</div>
+""", unsafe_allow_html=True)
