@@ -22,8 +22,18 @@ BASE_DIR = Path(__file__).resolve().parent
 # ==========================================
 @st.cache_resource
 def load_model():
-    model = joblib.load(BASE_DIR / "customer_churn_model.pkl")
-    label_encoders = joblib.load(BASE_DIR / "label_encoders.pkl")
+    model_path = BASE_DIR / "customer_churn_model.pkl"
+    encoder_path = BASE_DIR / "label_encoders.pkl"
+
+    if not model_path.exists():
+        raise FileNotFoundError("customer_churn_model.pkl not found.")
+
+    if not encoder_path.exists():
+        raise FileNotFoundError("label_encoders.pkl not found.")
+
+    model = joblib.load(model_path)
+    label_encoders = joblib.load(encoder_path)
+
     return model, label_encoders
 
 
@@ -69,12 +79,6 @@ st.markdown("""
     margin-top: 10px;
 }
 
-.section-title {
-    font-size: 27px;
-    font-weight: bold;
-    color: var(--text-color);
-}
-
 [data-testid="stMetric"] {
     background-color: var(--secondary-background-color);
     border-radius: 14px;
@@ -112,19 +116,15 @@ st.markdown("""
 # ==========================================
 def show_header(title, subtitle):
 
-    st.markdown(f"""
-    <div class="header-box">
-
-        <div class="hero-title">
-            {title}
+    st.markdown(
+        f"""
+        <div class="header-box">
+            <div class="hero-title">{title}</div>
+            <div class="hero-subtitle">{subtitle}</div>
         </div>
-
-        <div class="hero-subtitle">
-            {subtitle}
-        </div>
-
-    </div>
-    """, unsafe_allow_html=True)
+        """,
+        unsafe_allow_html=True
+    )
 
 
 # ==========================================
@@ -157,34 +157,47 @@ def generate_prediction(customer):
         "Payment Method"
     ]
 
+    # Encode categorical columns safely
     for column in categorical_columns:
 
-        customer[column] = label_encoders[column].transform(
-            [customer[column]]
-        )[0]
+        if column not in label_encoders:
+            raise KeyError(
+                f"Label encoder not found for column: {column}"
+            )
+
+        encoder = label_encoders[column]
+        value = customer[column]
+
+        if value not in encoder.classes_:
+            raise ValueError(
+                f"Unknown value '{value}' for column '{column}'. "
+                "Please check the training categories."
+            )
+
+        customer[column] = encoder.transform([value])[0]
 
     input_data = pd.DataFrame([customer])
 
+    # Match the feature order used during model training
     if hasattr(model, "feature_names_in_"):
 
+        expected_features = list(model.feature_names_in_)
+
         input_data = input_data.reindex(
-            columns=model.feature_names_in_,
+            columns=expected_features,
             fill_value=0
         )
 
     prediction = model.predict(input_data)[0]
 
-    probability = None
+    probability = {}
 
+    # Only show Stay and Churn probabilities
     if hasattr(model, "predict_proba"):
 
         probabilities = model.predict_proba(input_data)[0]
 
-        # Only retain Stay and Churn probabilities.
-        # Class 0 = Stay, Class 1 = Churn.
         classes = list(model.classes_)
-
-        probability = {}
 
         for class_value, prob in zip(classes, probabilities):
 
@@ -198,10 +211,95 @@ def generate_prediction(customer):
 
 
 # ==========================================
+# DISPLAY PREDICTION RESULT
+# ==========================================
+def display_prediction_result(result):
+
+    prediction = result["prediction"]
+    probability = result["probability"]
+
+    st.markdown("## 🎯 Prediction Result")
+
+    if prediction == 0:
+
+        st.success("✅ Customer is likely to Stay")
+
+        status = "Stay"
+        risk = "🟢 Low Risk"
+
+        recommendation = (
+            "Customer is likely to remain. "
+            "Continue providing good service."
+        )
+
+    elif prediction == 1:
+
+        st.error("⚠️ Customer is likely to Churn")
+
+        status = "Churn"
+        risk = "🔴 High Risk"
+
+        recommendation = (
+            "Offer discounts, loyalty rewards, or "
+            "personalized support to retain the customer."
+        )
+
+    else:
+
+        st.info("🆕 Customer is likely to Join")
+
+        status = "Join"
+        risk = "🟡 New Customer"
+
+        recommendation = (
+            "Provide a smooth onboarding experience."
+        )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric("Customer Status", status)
+
+    with col2:
+        st.metric("Risk Level", risk)
+
+    st.subheader("💡 Recommendation")
+    st.write(recommendation)
+
+    # Stay and Churn probabilities only
+    if probability:
+
+        st.subheader("📊 Prediction Confidence")
+
+        if "Stay" in probability:
+
+            st.write(
+                f"🟢 Stay Probability: "
+                f"{probability['Stay'] * 100:.2f}%"
+            )
+
+            st.progress(probability["Stay"])
+
+        if "Churn" in probability:
+
+            st.write(
+                f"🔴 Churn Probability: "
+                f"{probability['Churn'] * 100:.2f}%"
+            )
+
+            st.progress(probability["Churn"])
+
+        if "Stay" not in probability or "Churn" not in probability:
+            st.warning(
+                "One or both probability classes are unavailable "
+                "in the loaded model."
+            )
+
+
+# ==========================================
 # SIDEBAR CLICKABLE NAVIGATION
 # ==========================================
 st.sidebar.title("📋 Navigation")
-
 st.sidebar.caption("Select a section to continue")
 
 page = st.sidebar.radio(
@@ -229,11 +327,9 @@ Random Forest Classifier
 Machine Learning Project
 """)
 
-st.sidebar.markdown("---")
+st.sidebar.divider()
 
-st.sidebar.caption(
-    "© 2026 Customer Churn Prediction System"
-)
+st.sidebar.caption("© 2026 Customer Churn Prediction System")
 
 
 # ==========================================
@@ -327,9 +423,7 @@ elif page == "👤 Customer Form":
 
     with st.form("customer_form"):
 
-        # --------------------------------------
         # PERSONAL INFORMATION
-        # --------------------------------------
         st.subheader("👤 Personal Information")
 
         col1, col2 = st.columns(2)
@@ -389,9 +483,7 @@ elif page == "👤 Customer Form":
 
         st.divider()
 
-        # --------------------------------------
         # SERVICE DETAILS
-        # --------------------------------------
         st.subheader("📞 Service Details")
 
         col3, col4 = st.columns(2)
@@ -468,9 +560,7 @@ elif page == "👤 Customer Form":
 
         st.divider()
 
-        # --------------------------------------
         # BILLING INFORMATION
-        # --------------------------------------
         st.subheader("💳 Billing Information")
 
         col5, col6 = st.columns(2)
@@ -545,9 +635,7 @@ elif page == "👤 Customer Form":
             use_container_width=True
         )
 
-    # --------------------------------------
-    # SAVE DETAILS AND PREDICT ON SAME PAGE
-    # --------------------------------------
+    # SAVE DETAILS AND PREDICT
     if submitted:
 
         customer_data = {
@@ -584,10 +672,7 @@ elif page == "👤 Customer Form":
 
         st.session_state["customer_data"] = customer_data
 
-        st.session_state.pop(
-            "prediction_result",
-            None
-        )
+        st.session_state.pop("prediction_result", None)
 
         try:
 
@@ -608,107 +693,14 @@ elif page == "👤 Customer Form":
 
             st.error(f"Prediction Error: {e}")
 
-    # --------------------------------------
-    # DISPLAY RESULT ON CUSTOMER FORM PAGE
-    # --------------------------------------
+    # DISPLAY RESULT ON SAME PAGE
     if "prediction_result" in st.session_state:
-
-        result = st.session_state["prediction_result"]
-
-        prediction = result["prediction"]
-        probability = result["probability"]
 
         st.divider()
 
-        st.markdown("## 🎯 Prediction Result")
-
-        if prediction == 0:
-
-            st.success(
-                "✅ Customer is likely to Stay"
-            )
-
-            status = "Stay"
-            risk = "🟢 Low Risk"
-
-            recommendation = (
-                "Customer is likely to remain. "
-                "Continue providing good service."
-            )
-
-        elif prediction == 1:
-
-            st.error(
-                "⚠️ Customer is likely to Churn"
-            )
-
-            status = "Churn"
-            risk = "🔴 High Risk"
-
-            recommendation = (
-                "Offer discounts, loyalty rewards, or "
-                "personalized support to retain the customer."
-            )
-
-        else:
-
-            st.info(
-                "🆕 Customer is likely to Join"
-            )
-
-            status = "Join"
-            risk = "🟡 New Customer"
-
-            recommendation = (
-                "Provide a smooth onboarding experience."
-            )
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            st.metric(
-                "Customer Status",
-                status
-            )
-
-        with col2:
-            st.metric(
-                "Risk Level",
-                risk
-            )
-
-        st.subheader("💡 Recommendation")
-
-        st.write(recommendation)
-
-        # ----------------------------------
-        # STAY AND CHURN PROBABILITIES ONLY
-        # ----------------------------------
-        if probability is not None:
-
-            st.subheader("📊 Prediction Confidence")
-
-            if "Stay" in probability:
-
-                st.write(
-                    f"🟢 Stay Probability: "
-                    f"{probability['Stay'] * 100:.2f}%"
-                )
-
-                st.progress(
-                    probability["Stay"]
-                )
-
-            if "Churn" in probability:
-
-                st.write(
-                    f"🔴 Churn Probability: "
-                    f"{probability['Churn'] * 100:.2f}%"
-                )
-
-                st.progress(
-                    probability["Churn"]
-                )
+        display_prediction_result(
+            st.session_state["prediction_result"]
+        )
 
     elif "customer_data" in st.session_state:
 
@@ -741,89 +733,9 @@ elif page == "📊 Prediction":
 
     else:
 
-        result = st.session_state["prediction_result"]
-
-        prediction = result["prediction"]
-        probability = result["probability"]
-
-        st.markdown("## 📋 Prediction Result")
-
-        if prediction == 0:
-
-            st.success(
-                "✅ Customer is likely to Stay"
-            )
-
-            status = "Stay"
-            risk = "🟢 Low Risk"
-
-            recommendation = (
-                "Continue providing good service to retain the customer."
-            )
-
-        elif prediction == 1:
-
-            st.error(
-                "⚠️ Customer is likely to Churn"
-            )
-
-            status = "Churn"
-            risk = "🔴 High Risk"
-
-            recommendation = (
-                "Offer discounts, loyalty rewards, or personalized support."
-            )
-
-        else:
-
-            st.info(
-                "🆕 Customer is likely to Join"
-            )
-
-            status = "Join"
-            risk = "🟡 New Customer"
-
-            recommendation = (
-                "Provide a smooth onboarding experience."
-            )
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            st.metric("Customer Status", status)
-
-        with col2:
-            st.metric("Risk Level", risk)
-
-        st.subheader("💡 Recommendation")
-
-        st.write(recommendation)
-
-        if probability is not None:
-
-            st.subheader("📊 Prediction Confidence")
-
-            if "Stay" in probability:
-
-                st.write(
-                    f"🟢 Stay Probability: "
-                    f"{probability['Stay'] * 100:.2f}%"
-                )
-
-                st.progress(
-                    probability["Stay"]
-                )
-
-            if "Churn" in probability:
-
-                st.write(
-                    f"🔴 Churn Probability: "
-                    f"{probability['Churn'] * 100:.2f}%"
-                )
-
-                st.progress(
-                    probability["Churn"]
-                )
+        display_prediction_result(
+            st.session_state["prediction_result"]
+        )
 
         st.divider()
 
@@ -871,7 +783,6 @@ elif page == "📈 Data Visualizations":
         "Married_vs_Customer_Status.jpeg",
         "Phone_Service_vs_Customer_Status.jpeg",
         "Streaming_TV_vs_Customer_Status.jpeg"
-
     ]
 
     for i in range(0, len(images), 2):
@@ -1040,9 +951,7 @@ elif page == "🤖 Model Information":
 
     if model is not None:
 
-        st.success(
-            "Model loaded successfully."
-        )
+        st.success("Model loaded successfully.")
 
         if hasattr(model, "n_features_in_"):
 
@@ -1065,7 +974,7 @@ elif page == "🤖 Model Information":
             else:
 
                 feature_names = [
-                    f"Feature {i+1}"
+                    f"Feature {i + 1}"
                     for i in range(len(model.feature_importances_))
                 ]
 
@@ -1086,9 +995,7 @@ elif page == "🤖 Model Information":
 
     else:
 
-        st.error(
-            "Model is not available."
-        )
+        st.error("Model is not available.")
 
         if model_error:
             st.code(model_error)
@@ -1119,15 +1026,11 @@ elif page == "👨‍💻 Developer":
 
         else:
 
-            st.info(
-                "Developer image not found."
-            )
+            st.info("Developer image not found.")
 
     with col2:
 
-        st.markdown(
-            "## Durga Prasad Annamdevula"
-        )
+        st.markdown("## Durga Prasad Annamdevula")
 
         st.write("🎓 **BCA Graduate**")
 
@@ -1169,12 +1072,8 @@ st.divider()
 
 st.markdown("""
 <div style="text-align:center; padding:10px;">
-
-<b>📊 Customer Churn Prediction System</b>
-
-<p>Developed using Streamlit & Machine Learning</p>
-
-<p>© 2026 Durga Prasad Annamdevula</p>
-
+    <b>📊 Customer Churn Prediction System</b>
+    <p>Developed using Streamlit & Machine Learning</p>
+    <p>© 2026 Durga Prasad Annamdevula</p>
 </div>
 """, unsafe_allow_html=True)
