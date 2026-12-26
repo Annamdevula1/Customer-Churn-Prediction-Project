@@ -1,3 +1,4 @@
+
 import os
 from pathlib import Path
 
@@ -21,6 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "customer_churn_model.pkl"
 ENCODER_PATH = BASE_DIR / "label_encoders.pkl"
 
+# Add your actual CSV filename here if it is different.
 DATASET_CANDIDATES = [
     BASE_DIR / "customer_churn.csv",
     BASE_DIR / "Customer_Churn.csv",
@@ -49,11 +51,7 @@ CATEGORICAL_FIELDS = {
     "Unlimited Data": ["Yes", "No"],
     "Contract": ["Month-to-Month", "One Year", "Two Year"],
     "Paperless Billing": ["Yes", "No"],
-    "Payment Method": [
-        "Bank Withdrawal",
-        "Credit Card",
-        "Mailed Check"
-    ],
+    "Payment Method": ["Bank Withdrawal", "Credit Card", "Mailed Check"],
 }
 
 NUMERIC_DEFAULTS = {
@@ -76,7 +74,6 @@ NUMERIC_DEFAULTS = {
 st.markdown(
     """
     <style>
-
     .main .block-container {
         padding-top: 1.5rem;
         padding-bottom: 2rem;
@@ -86,11 +83,7 @@ st.markdown(
         padding: 1.6rem 1.8rem;
         border-radius: 18px;
         color: white;
-        background: linear-gradient(
-            110deg,
-            #123B78 0%,
-            #1687D9 100%
-        );
+        background: linear-gradient(110deg, #123B78 0%, #1687D9 100%);
         margin-bottom: 1.2rem;
     }
 
@@ -120,6 +113,11 @@ st.markdown(
         min-height: 2.7rem;
     }
 
+    .small-muted {
+        color: var(--text-color);
+        opacity: .72;
+        font-size: .9rem;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -131,11 +129,7 @@ st.markdown(
 @st.cache_resource
 def load_model_and_encoders():
 
-    model = (
-        joblib.load(MODEL_PATH)
-        if MODEL_PATH.exists()
-        else None
-    )
+    model = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
 
     encoders = (
         joblib.load(ENCODER_PATH)
@@ -175,9 +169,8 @@ if dataset_path:
         dataset = load_dataset(str(dataset_path))
 
     except Exception as exc:
-        st.warning(
-            f"Dataset could not be loaded: {exc}"
-        )
+        st.warning(f"Dataset could not be loaded: {exc}")
+
 
 # =========================================================
 # HELPER FUNCTIONS
@@ -188,37 +181,30 @@ def encode_customer(raw_values):
 
     for column, encoder in label_encoders.items():
 
-        if column in encoded and isinstance(
-            encoded[column], str
-        ):
+        if column in encoded and isinstance(encoded[column], str):
 
             try:
                 encoded[column] = int(
-                    encoder.transform(
-                        [encoded[column]]
-                    )[0]
+                    encoder.transform([encoded[column]])[0]
                 )
 
             except Exception as exc:
 
                 raise ValueError(
-                    f"Unknown category for {column}: "
-                    f"{encoded[column]}"
+                    f"'{encoded[column]}' is not a known category "
+                    f"for '{column}'. Check the training encoders."
                 ) from exc
 
     input_frame = pd.DataFrame([encoded])
 
-    if model is not None and hasattr(
-        model, "feature_names_in_"
-    ):
+    if model is not None and hasattr(model, "feature_names_in_"):
 
-        expected_columns = list(
-            model.feature_names_in_
-        )
+        expected_columns = list(model.feature_names_in_)
 
         missing = [
-            c for c in expected_columns
-            if c not in input_frame.columns
+            column
+            for column in expected_columns
+            if column not in input_frame.columns
         ]
 
         for column in missing:
@@ -240,30 +226,26 @@ def status_details(prediction):
         class_value = prediction
 
     mapping = {
-
         0: (
             "Stay",
             "Low Risk",
             "🟢",
-            "Continue providing reliable service "
-            "and relevant customer support."
+            "Continue providing reliable service and relevant customer support."
         ),
 
         1: (
             "Churn",
             "High Risk",
             "🔴",
-            "Consider a retention offer, loyalty "
-            "reward, or personalized support."
+            "Consider a retention offer, loyalty reward, or personalized support."
         ),
 
         2: (
             "Join",
             "New Customer",
             "🟡",
-            "Provide a smooth onboarding experience "
-            "and explain available services."
-        )
+            "Provide a smooth onboarding experience and explain available services."
+        ),
     }
 
     return mapping.get(
@@ -322,11 +304,8 @@ def show_hero(title, subtitle):
     st.markdown(
         f"""
         <div class="hero">
-
             <h1>{title}</h1>
-
             <p>{subtitle}</p>
-
         </div>
         """,
         unsafe_allow_html=True,
@@ -339,9 +318,7 @@ def show_hero(title, subtitle):
 st.sidebar.title("📋 Navigation")
 
 page = st.sidebar.radio(
-
     "Choose a section",
-
     [
         "🏠 Home",
         "👤 Customer Form",
@@ -351,9 +328,7 @@ page = st.sidebar.radio(
         "🤖 Model Information",
         "👨‍💻 Developer",
     ],
-
     label_visibility="collapsed",
-
     key="main_navigation",
 )
 
@@ -365,6 +340,7 @@ st.sidebar.info(
     "Machine Learning Project"
 )
 
+
 # =========================================================
 # HOME PAGE
 # =========================================================
@@ -372,17 +348,13 @@ if page == "🏠 Home":
 
     show_hero(
         "📊 Customer Churn Prediction System",
-
-        "Predict whether a telecom customer is likely "
-        "to stay, churn, or join using a trained "
-        "Random Forest model.",
+        "Predict whether a telecom customer is likely to stay, churn, or join using a trained Random Forest model.",
     )
 
     if dataset is not None:
 
         record_count = len(dataset)
         feature_count = len(dataset.columns)
-
         target = find_target_column(dataset)
 
     else:
@@ -407,15 +379,9 @@ if page == "🏠 Home":
         else record_count
     )
 
-    c2.metric(
-        "📈 Dataset Columns",
-        feature_count
-    )
+    c2.metric("📈 Dataset Columns", feature_count)
 
-    c3.metric(
-        "🤖 Algorithm",
-        "Random Forest"
-    )
+    c3.metric("🤖 Algorithm", "Random Forest")
 
     c4.metric(
         "🎯 Model Status",
@@ -425,36 +391,24 @@ if page == "🏠 Home":
     st.subheader("Welcome")
 
     st.write(
-        "This application helps explore customer information "
-        "and estimate customer status. Use the navigation menu "
-        "on the left to open each section independently."
+        "This application helps explore customer information and estimate customer status. "
+        "Use the navigation menu on the left to open each section independently."
     )
 
     st.subheader("Application Workflow")
 
     st.write(
-        "1. Enter customer details in Customer Form."
-    )
-
-    st.write(
-        "2. Open Prediction and run the saved machine learning model."
-    )
-
-    st.write(
-        "3. Explore customer patterns in Data Visualizations."
-    )
-
-    st.write(
-        "4. Review the methodology and model details."
+        "1. Enter customer details in Customer Form.\n\n"
+        "2. Open Prediction and run the saved machine learning model.\n\n"
+        "3. Explore customer patterns in Data Visualizations.\n\n"
+        "4. Review the methodology and model details in their respective sections."
     )
 
     if dataset is not None:
 
         st.subheader("Dataset Preview")
 
-        st.caption(
-            f"Loaded from: {dataset_path.name}"
-        )
+        st.caption(f"Loaded from: {dataset_path.name}")
 
         st.dataframe(
             dataset.head(10),
@@ -464,25 +418,23 @@ if page == "🏠 Home":
     else:
 
         st.warning(
-            "Dataset not detected. Place your CSV file "
-            "in the same folder as app.py and add its "
-            "filename to DATASET_CANDIDATES."
+            "Dataset not detected. Place your CSV file in the same folder "
+            "as app.py and add its filename to DATASET_CANDIDATES."
         )
 
     if model_error:
 
-        st.error(
-            f"Model loading error: {model_error}"
-        )
+        st.error(f"Model loading error: {model_error}")
 
     elif model is None:
 
         st.error(
             "The trained model file was not found. "
-            "Place customer_churn_model.pkl in the "
-            "same folder as app.py."
+            "Place customer_churn_model.pkl in the same folder as app.py."
         )
-        # =========================================================
+
+
+# =========================================================
 # CUSTOMER FORM PAGE
 # =========================================================
 elif page == "👤 Customer Form":
@@ -692,7 +644,6 @@ elif page == "👤 Customer Form":
             use_container_width=True
         )
 
-    # SAVE CUSTOMER DETAILS
     if save_customer:
 
         st.session_state["customer_raw"] = {
@@ -733,8 +684,7 @@ elif page == "👤 Customer Form":
         )
 
         st.success(
-            "Customer details saved. Open the Prediction "
-            "section to run the model."
+            "Customer details saved. Open the Prediction section to run the model."
         )
 
         st.info(
@@ -744,12 +694,12 @@ elif page == "👤 Customer Form":
 
     if "customer_raw" in st.session_state:
 
-        with st.expander("View Saved Customer Details"):
+        with st.expander("View saved customer details"):
 
             st.dataframe(
-                pd.DataFrame(
-                    [st.session_state["customer_raw"]]
-                ),
+                pd.DataFrame([
+                    st.session_state["customer_raw"]
+                ]),
                 use_container_width=True
             )
 
@@ -767,9 +717,8 @@ elif page == "📊 Prediction":
     if model is None:
 
         st.error(
-            "Model unavailable. Check that "
-            "customer_churn_model.pkl and label_encoders.pkl "
-            "are in the app folder."
+            "Model unavailable. Check that customer_churn_model.pkl "
+            "and label_encoders.pkl are in the app folder."
         )
 
         if model_error:
@@ -779,20 +728,17 @@ elif page == "📊 Prediction":
 
         st.warning(
             "No customer details have been saved yet. "
-            "Open Customer Form, enter the details, "
-            "and click Save Customer Details."
+            "Open Customer Form, enter the details, and click Save Customer Details."
         )
 
     else:
 
-        st.subheader(
-            "Customer Details Ready for Prediction"
-        )
+        st.subheader("Customer Details Ready for Prediction")
 
         st.dataframe(
-            pd.DataFrame(
-                [st.session_state["customer_raw"]]
-            ),
+            pd.DataFrame([
+                st.session_state["customer_raw"]
+            ]),
             use_container_width=True
         )
 
@@ -833,9 +779,7 @@ elif page == "📊 Prediction":
                     )
 
                     probability_info = {
-
                         status_details(cls)[0]: float(prob)
-
                         for cls, prob in zip(
                             classes,
                             probabilities
@@ -843,11 +787,9 @@ elif page == "📊 Prediction":
                     }
 
                 st.session_state["prediction_result"] = {
-
                     "prediction": predicted_class,
                     "details": details,
                     "probabilities": probability_info,
-
                 }
 
             except Exception as exc:
@@ -862,9 +804,7 @@ elif page == "📊 Prediction":
 
         if result:
 
-            name, risk, emoji, recommendation = (
-                result["details"]
-            )
+            name, risk, emoji, recommendation = result["details"]
 
             st.divider()
 
@@ -910,9 +850,7 @@ elif page == "📊 Prediction":
 
             if probabilities:
 
-                st.subheader(
-                    "Prediction Probabilities"
-                )
+                st.subheader("Prediction Probabilities")
 
                 for label, value in probabilities.items():
 
@@ -921,25 +859,23 @@ elif page == "📊 Prediction":
                     )
 
                     st.progress(
-                        max(
-                            0.0,
-                            min(1.0, value)
-                        )
+                        max(0.0, min(1.0, value))
                     )
 
             else:
 
                 st.caption(
-                    "This saved model does not expose "
-                    "predict_proba(), so probability scores "
-                    "are unavailable."
+                    "This saved model does not expose predict_proba(), "
+                    "so probability scores are unavailable."
                 )
 
             st.caption(
                 "Prediction is generated by the saved model. "
                 "It should be reviewed alongside business context."
             )
-            # =========================================================
+
+
+# =========================================================
 # DATA VISUALIZATIONS PAGE
 # =========================================================
 elif page == "📈 Data Visualizations":
@@ -952,9 +888,8 @@ elif page == "📈 Data Visualizations":
     if dataset is None:
 
         st.warning(
-            "No dataset CSV was detected. Place your dataset "
-            "in the same folder as app.py and add its filename "
-            "to DATASET_CANDIDATES near the top of this file."
+            "No dataset CSV was detected. Place your dataset in the same folder "
+            "as app.py and add its filename to DATASET_CANDIDATES."
         )
 
         st.subheader("Existing Chart Images")
@@ -963,56 +898,39 @@ elif page == "📈 Data Visualizations":
 
             ("Customer_Status.jpeg", "Customer status"),
 
-            ("Contract_vs_Customer_Status.jpeg",
-             "Contract vs customer status"),
+            ("Contract_vs_Customer_Status.jpeg", "Contract vs customer status"),
 
-            ("Monthly_Charge_Distribution.jpeg",
-             "Monthly charge distribution"),
+            ("Monthly_Charge_Distribution.jpeg", "Monthly charge distribution"),
 
-            ("Tenure_in_Months_Distribution.jpeg",
-             "Tenure distribution"),
+            ("Tenure_in_Months_Distribution.jpeg", "Tenure distribution"),
 
-            ("Monthly_Charge_vs_Customer_Status.jpeg",
-             "Monthly charge vs customer status"),
+            ("Monthly_Charge_vs_Customer_Status.jpeg", "Monthly charge vs customer status"),
 
-            ("Internet_Type_vs_Customer_Status.jpeg",
-             "Internet type vs customer status"),
+            ("Internet_Type_vs_Customer_Status.jpeg", "Internet type vs customer status"),
 
-            ("Correlation_Heatmap.jpeg",
-             "Correlation heatmap"),
+            ("Correlation_Heatmap.jpeg", "Correlation heatmap"),
 
-            ("Gender_vs_Customer_Status.jpeg",
-             "Gender vs customer status"),
+            ("Gender_vs_Customer_Status.jpeg", "Gender vs customer status"),
 
-            ("Payment_Method_vs_Customer_Status.jpeg",
-             "Payment method vs customer status"),
+            ("Payment_Method_vs_Customer_Status.jpeg", "Payment method vs customer status"),
 
-            ("Online_Security_vs_Customer_Status.jpeg",
-             "Online security vs customer status"),
+            ("Online_Security_vs_Customer_Status.jpeg", "Online security vs customer status"),
 
-            ("Premium_Tech_Support_vs_Customer_Status.jpeg",
-             "Premium support vs customer status"),
+            ("Premium_Tech_Support_vs_Customer_Status.jpeg", "Premium support vs customer status"),
 
-            ("Total_Charges_Distribution.jpeg",
-             "Total charges distribution"),
+            ("Total_Charges_Distribution.jpeg", "Total charges distribution"),
 
-            ("Total_Charges_vs_Customer_Status.jpeg",
-             "Total charges vs customer status"),
+            ("Total_Charges_vs_Customer_Status.jpeg", "Total charges vs customer status"),
 
-            ("Customer_Status_Distribution_Pie.jpeg",
-             "Customer status distribution"),
+            ("Customer_Status_Distribution_Pie.jpeg", "Customer status distribution"),
 
-            ("Age_Distribution.jpeg",
-             "Age distribution"),
+            ("Age_Distribution.jpeg", "Age distribution"),
 
-            ("Married_vs_Customer_Status.jpeg",
-             "Married vs customer status"),
+            ("Married_vs_Customer_Status.jpeg", "Married vs customer status"),
 
-            ("Phone_Service_vs_Customer_Status.jpeg",
-             "Phone service vs customer status"),
+            ("Phone_Service_vs_Customer_Status.jpeg", "Phone service vs customer status"),
 
-            ("Streaming_TV_vs_Customer_Status.jpeg",
-             "Streaming TV vs customer status"),
+            ("Streaming_TV_vs_Customer_Status.jpeg", "Streaming TV vs customer status"),
         ]
 
         for i in range(0, len(chart_images), 2):
@@ -1051,23 +969,28 @@ elif page == "📈 Data Visualizations":
             include="number"
         ).columns.tolist()
 
+        categorical_columns = dataset.select_dtypes(
+            exclude="number"
+        ).columns.tolist()
+
         st.subheader("Interactive Chart Builder")
 
         available_columns = dataset.columns.tolist()
 
         x_col = st.selectbox(
-            "Select Category / X-axis",
+            "Select category / X-axis",
             available_columns,
             index=(
                 available_columns.index(target)
-                if target else 0
+                if target
+                else 0
             )
         )
 
         y_options = numeric_columns or available_columns
 
         y_col = st.selectbox(
-            "Select Numeric Value / Y-axis",
+            "Select numeric value / Y-axis",
             y_options
         )
 
@@ -1146,9 +1069,7 @@ elif page == "📈 Data Visualizations":
 
         if target:
 
-            st.subheader(
-                "Customer Status Distribution"
-            )
+            st.subheader("Customer Status Distribution")
 
             counts = (
                 dataset[target]
@@ -1179,7 +1100,7 @@ elif page == "📈 Data Visualizations":
 
         with st.expander("Dataset Quality Summary"):
 
-            st.write("Missing Values by Column")
+            st.write("Missing values by column")
 
             missing = (
                 dataset.isna()
@@ -1195,8 +1116,7 @@ elif page == "📈 Data Visualizations":
             )
 
             st.write(
-                f"Duplicate rows: "
-                f"{int(dataset.duplicated().sum())}"
+                f"Duplicate rows: {int(dataset.duplicated().sum())}"
             )
 
 
@@ -1222,18 +1142,16 @@ elif page == "📌 Project Information":
     st.subheader("Problem Statement")
 
     st.write(
-        "Telecommunication companies may lose customers "
-        "when customers discontinue their services. "
-        "Identifying customers who may leave can help a "
-        "company plan suitable customer-retention activities."
+        "Telecommunication companies may lose customers when customers "
+        "discontinue their services. Identifying customers who may leave "
+        "can help a company plan suitable customer-retention activities."
     )
 
     st.subheader("Project Objective")
 
     st.write(
-        "Use customer demographic, service, tenure, and "
-        "billing information to predict the customer status "
-        "with a trained machine learning classification model."
+        "Use customer demographic, service, tenure, and billing information "
+        "to predict the customer status with a trained machine learning classification model."
     )
 
     st.subheader("Project Workflow")
@@ -1253,7 +1171,6 @@ elif page == "📌 Project Information":
         "Generate a prediction and review the result",
 
         "Explore customer patterns through visualizations",
-
     ]
 
     for index, step in enumerate(steps, start=1):
@@ -1281,19 +1198,14 @@ elif page == "🤖 Model Information":
 
     st.subheader("Model Details")
 
-    st.write(
-        "**Algorithm:** Random Forest Classifier"
-    )
+    st.write("**Algorithm:** Random Forest Classifier")
 
-    st.write(
-        "**Learning Type:** Supervised Classification"
-    )
+    st.write("**Learning Type:** Supervised Classification")
 
     if model is None:
 
         st.error(
-            "The model file is not loaded. "
-            "Check customer_churn_model.pkl."
+            "The model file is not loaded. Check customer_churn_model.pkl."
         )
 
         if model_error:
@@ -1322,9 +1234,7 @@ elif page == "🤖 Model Information":
 
         if hasattr(model, "classes_"):
 
-            st.write(
-                "**Model Output Classes:**"
-            )
+            st.write("**Model Output Classes:**")
 
             st.write(
                 [str(x) for x in model.classes_]
@@ -1360,19 +1270,11 @@ elif page == "🤖 Model Information":
             ).head(15)
 
             fig = px.bar(
-
-                importance.sort_values(
-                    "Importance"
-                ),
-
+                importance.sort_values("Importance"),
                 x="Importance",
-
                 y="Feature",
-
                 orientation="h",
-
                 title="Top 15 Feature Importances"
-
             )
 
             st.plotly_chart(
@@ -1387,12 +1289,11 @@ elif page == "🤖 Model Information":
             )
 
     st.warning(
-        "Accuracy, precision, recall, F1-score, and confusion "
-        "matrix are not hard-coded here. They should be displayed "
-        "from actual test-set evaluation results saved during "
-        "model training. The previous app showed 100% accuracy, "
-        "but the evaluation output was not included in the "
-        "supplied app.py."
+        "Accuracy, precision, recall, F1-score, and confusion matrix "
+        "are not hard-coded here. They should be displayed from actual "
+        "test-set evaluation results saved during model training. "
+        "The previous app showed 100% accuracy, but the evaluation "
+        "output was not included in the supplied app.py."
     )
 
 
@@ -1422,31 +1323,20 @@ elif page == "👨‍💻 Developer":
         else:
 
             st.info(
-                "Add prasad.jpeg to the app folder "
-                "to display the developer photo."
+                "Add prasad.jpeg to the app folder to display the developer photo."
             )
 
     with col2:
 
-        st.title(
-            "Durga Prasad Annamdevula"
-        )
+        st.title("Durga Prasad Annamdevula")
 
-        st.write(
-            "🎓 BCA Graduate"
-        )
+        st.write("🎓 BCA Graduate")
 
-        st.write(
-            "💻 Machine Learning | Python | Data Science"
-        )
+        st.write("💻 Machine Learning | Python | Data Science")
 
-        st.write(
-            "📧 durgaprasadannamdevula41@gmail.com"
-        )
+        st.write("📧 durgaprasadannamdevula41@gmail.com")
 
-        st.write(
-            "🌐 Customer Churn Prediction Project"
-        )
+        st.write("🌐 Customer Churn Prediction Project")
 
         st.markdown(
             "🔗 [GitHub – Customer Churn Prediction Project]"
@@ -1461,8 +1351,7 @@ elif page == "👨‍💻 Developer":
     st.divider()
 
     st.caption(
-        "Customer Churn Prediction System · "
-        "Developed using Streamlit and Machine Learning."
+        "Customer Churn Prediction System · Developed using Streamlit and Machine Learning."
     )
 
     st.caption(
